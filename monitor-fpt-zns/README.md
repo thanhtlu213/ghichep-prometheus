@@ -18,6 +18,7 @@ Các dashboard dưới đây được sử dụng theo cơ chế **Grafana provi
 - [RabbitMQ-Overview-Custom.json](./grafana/provisioning/dashboards/RabbitMQ-Overview-Custom.json)
 - [Redis-Overview-Custom.json](./grafana/provisioning/dashboards/Redis-Dashboard-Custom.json)
 - [MySQL-Overview-Custom.json](./grafana/provisioning/dashboards/MySQL-Overview-Custom.json)
+- [MySQL-Overview](./grafana/provisioning/dashboards/mariadb-dashboard.json)
 
 ## Cách sử dụng
 
