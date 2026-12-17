@@ -356,3 +356,25 @@ scrape_configs:
       regex: '(.*):(.*)'
       replacement: '${1}'
       target_label: instance
+
+#####------RabbitMQ-Queues-------#####
+  - job_name: 'RabbitMQ-Queues'
+    scrape_interval: 15s
+    metrics_path: /metrics/detailed
+    params:
+      vhost: ['root_vhost']
+      family:
+        - queue_coarse_metrics
+        - queue_consumer_count
+        - queue_delivery_metrics
+        - queue_exchange_metrics
+    static_configs:
+      - targets:
+          - '10.92.6.31:15692'
+          - '10.92.6.32:15692'
+          - '10.92.6.33:15692'
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: '(.*):.*'
+        replacement: '${1}'
+        target_label: instance      
