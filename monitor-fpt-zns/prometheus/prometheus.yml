@@ -94,17 +94,6 @@ scrape_configs:
       replacement: '${1}'
       target_label: instance
 
-  - job_name: 'ZNS-Maxscale'
-    scrape_interval: 5s
-    static_configs:
-      - targets: ['10.92.10.8:9100', '10.92.10.9:9100']
-    relabel_configs:
-    - source_labels: [__address__]
-      separator: ':'
-      regex: '(.*):(.*)'
-      replacement: '${1}'
-      target_label: instance
-
   - job_name: 'ZNS-ISC'
     scrape_interval: 5s
     static_configs:
@@ -304,7 +293,7 @@ scrape_configs:
         replacement: redis-exporter:9121
       - source_labels: [__param_target]
         target_label: instance
-          
+
 #####----------Blackbox----------#####
   - job_name: 'http-fpt'
     metrics_path: /probe
@@ -312,10 +301,25 @@ scrape_configs:
       module: [http_2xx]
     static_configs:
       - targets:
+        - https://api-fns.fpt.work
+        - https://dlrzns.fpt.work
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - target_label: __address__
+        replacement: blackbox:9115
+      - source_labels: [__param_target]
+        target_label: instance
+
+  - job_name: 'http-fpt-insecure'
+    metrics_path: /probe
+    params:
+      module: [http_2xx_insecure]
+    static_configs:
+      - targets:
+        - https://api-zbs.fpt.work/
         - https://fns.fpt.work/admin/auth/login
         - https://inside-fns.fpt.work/admin
-        - https://api-fns.fpt.work
-        - https://dlrzns.fpt.work       
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
@@ -330,10 +334,24 @@ scrape_configs:
       module: [ssl_cert]
     static_configs:
       - targets:
-        - https://fns.fpt.work
-        - https://inside-fns.fpt.work
         - https://api-fns.fpt.work
         - https://dlrzns.fpt.work
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - target_label: __address__
+        replacement: blackbox:9115
+      - source_labels: [__param_target]
+        target_label: instance
+
+  - job_name: 'tls-fpt-insecure'
+    metrics_path: /probe
+    params:
+      module: [ssl_cert_insecure]
+    static_configs:
+      - targets:
+        - https://fns.fpt.work
+        - https://inside-fns.fpt.work
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
@@ -346,7 +364,7 @@ scrape_configs:
   - job_name: 'Maxscale'
     scrape_interval: 10s
     static_configs:
-      - targets: ['10.92.10.8:9195', '10.92.10.9:9195']
+      - targets: ['10.92.10.8:9195']
     relabel_configs:
     - source_labels: [__address__]
       separator: ':'
@@ -358,10 +376,10 @@ scrape_configs:
   - job_name: 'HAProxy-API'
     scrape_interval: 10s
     static_configs:
-      - targets: ['10.92.6.8:9101', '10.92.6.9:9101']
+      - targets: ['10.92.6.8:9101','10.92.6.9:9101']
     relabel_configs:
     - source_labels: [__address__]
       separator: ':'
       regex: '(.*):(.*)'
       replacement: '${1}'
-      target_label: instance        
+      target_label: instance
