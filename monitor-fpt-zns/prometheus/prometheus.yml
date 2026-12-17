@@ -298,26 +298,12 @@ scrape_configs:
   - job_name: 'http-fpt'
     metrics_path: /probe
     params:
-      module: [http_2xx]
-    static_configs:
-      - targets:
-        - https://api-fns.fpt.work
-        - https://dlrzns.fpt.work
-    relabel_configs:
-      - source_labels: [__address__]
-        target_label: __param_target
-      - target_label: __address__
-        replacement: blackbox:9115
-      - source_labels: [__param_target]
-        target_label: instance
-
-  - job_name: 'http-fpt-insecure'
-    metrics_path: /probe
-    params:
       module: [http_2xx_insecure]
     static_configs:
       - targets:
-        - https://api-zbs.fpt.work/
+        - https://api-fns.fpt.work
+        - https://api-zbs.fpt.work
+        - https://dlrzns.fpt.work
         - https://fns.fpt.work/admin/auth/login
         - https://inside-fns.fpt.work/admin
     relabel_configs:
@@ -331,25 +317,12 @@ scrape_configs:
   - job_name: 'tls-fpt'
     metrics_path: /probe
     params:
-      module: [ssl_cert]
-    static_configs:
-      - targets:
-        - https://api-fns.fpt.work
-        - https://dlrzns.fpt.work
-    relabel_configs:
-      - source_labels: [__address__]
-        target_label: __param_target
-      - target_label: __address__
-        replacement: blackbox:9115
-      - source_labels: [__param_target]
-        target_label: instance
-
-  - job_name: 'tls-fpt-insecure'
-    metrics_path: /probe
-    params:
       module: [ssl_cert_insecure]
     static_configs:
       - targets:
+        - https://api-fns.fpt.work
+        - https://api-zbs.fpt.work
+        - https://dlrzns.fpt.work
         - https://fns.fpt.work
         - https://inside-fns.fpt.work
     relabel_configs:
