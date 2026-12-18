@@ -16,7 +16,7 @@ groups:
         description: "Prometheus cannot scrape RabbitMQ node {{ $labels.instance }}"
 
     - alert: RabbitmqClusterSizeLow
-      expr: 'count(rabbitmq_build_info{job=~"RabbitMQ-0[1-3]"}) < 3'
+      expr: '(count(rabbitmq_build_info{job=~"RabbitMQ-0[1-3]"}) or vector(0)) < 3'
       for: 1m
       labels:
         severity: critical
@@ -108,13 +108,35 @@ groups:
 
     - alert: RabbitmqQueueNoConsumer
       expr: |
-        sum by (vhost, queue) (rabbitmq_detailed_queue_consumers) == 0
+        sum by (vhost, queue) (
+          rabbitmq_detailed_queue_consumers{
+            queue!~".*\\.(dlq|retry(\\..*)?)"
+          }
+        ) == 0
         and
-        sum by (vhost, queue) (rabbitmq_detailed_queue_messages_ready) > 0
+        sum by (vhost, queue) (
+          rabbitmq_detailed_queue_messages_ready
+        ) > 0
+        unless
+        sum by (vhost, queue) (
+          rate(rabbitmq_detailed_queue_messages_delivered_total[5m])
+        ) > 0
+        unless
+        sum by (vhost, queue) (
+          rate(rabbitmq_detailed_queue_messages_delivered_ack_total[5m])
+        ) > 0
+        unless
+        sum by (vhost, queue) (
+          rate(rabbitmq_detailed_queue_get_total[5m])
+        ) > 0
+        unless
+        sum by (vhost, queue) (
+          rate(rabbitmq_detailed_queue_get_ack_total[5m])
+        ) > 0
       for: 5m
       labels:
         severity: critical
         monitor: "RabbitMQ"
       annotations:
         summary: RabbitMQ queue has no consumer ({{ $labels.queue }})
-        description: "Queue {{ $labels.queue }} has pending messages but no consumer"
+        description: "Queue {{ $labels.queue }} has pending messages, no consumer and no recent deliveries"
