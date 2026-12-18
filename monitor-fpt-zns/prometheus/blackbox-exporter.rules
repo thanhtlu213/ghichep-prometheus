@@ -57,3 +57,12 @@ groups:
         annotations:
           summary: Blackbox SSL certificate expired (instance {{ $labels.instance }})
           description: "SSL certificate has expired\n  VALUE = {{ printf \"%.3f\" $value }} days"
+
+      - alert: SmppPortDown
+        expr: 'probe_success{job="tcp-smpp"} == 0'
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: SMPP port down (instance {{ $labels.instance }})
+          description: "Cannot connect to SMPP port\n  VALUE = {{ $value }}"
