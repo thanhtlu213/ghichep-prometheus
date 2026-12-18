@@ -368,6 +368,28 @@ scrape_configs:
       replacement: '${1}'
       target_label: instance        
 
+  - job_name: 'HAProxy-INT'
+    scrape_interval: 10s
+    static_configs:
+      - targets: ['10.92.10.28:9101','10.92.10.29:9101']
+    relabel_configs:
+    - source_labels: [__address__]
+      separator: ':'
+      regex: '(.*):(.*)'
+      replacement: '${1}'
+      target_label: instance
+
+  - job_name: 'HAProxy-ISC'
+    scrape_interval: 10s
+    static_configs:
+      - targets: ['10.92.6.28:9101','10.92.6.29:9101']
+    relabel_configs:
+    - source_labels: [__address__]
+      separator: ':'
+      regex: '(.*):(.*)'
+      replacement: '${1}'
+      target_label: instance
+
 #####------RabbitMQ-Queues-------#####
   - job_name: 'RabbitMQ-Queues'
     scrape_interval: 15s
