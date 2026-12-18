@@ -1,0 +1,41 @@
+groups:
+
+  - name: HaproxyExporter
+
+    rules:
+
+      - alert: HaproxyDown
+        expr: 'haproxy_up == 0'
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: HAProxy down (instance {{ $labels.instance }})
+          description: "HAProxy exporter cannot scrape HAProxy stats\n  VALUE = {{ $value }}"
+
+      - alert: HaproxyBackendDown
+        expr: 'haproxy_backend_up{backend!="stats"} == 0'
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: HAProxy backend down (backend {{ $labels.backend }}, instance {{ $labels.instance }})
+          description: "All servers in backend {{ $labels.backend }} are down\n  VALUE = {{ $value }}"
+
+      - alert: HaproxyServerDown
+        expr: 'haproxy_server_up == 0'
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: HAProxy server down (server {{ $labels.server }}, backend {{ $labels.backend }}, instance {{ $labels.instance }})
+          description: "Server {{ $labels.server }} is marked DOWN by HAProxy\n  VALUE = {{ $value }}"
+
+      - alert: HaproxyHighHttp5xxRate
+        expr: 'sum by (instance, backend) (rate(haproxy_backend_http_responses_total{code="5xx"}[5m])) / sum by (instance, backend) (rate(haproxy_backend_http_responses_total[5m])) * 100 > 5'
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: HAProxy high HTTP 5xx rate (backend {{ $labels.backend }}, instance {{ $labels.instance }})
+          description: "More than 5% of HTTP responses are 5xx\n  VALUE = {{ printf \"%.1f\" $value }}%"
