@@ -22,8 +22,9 @@ groups:
           summary: HAProxy backend down (backend {{ $labels.backend }}, instance {{ $labels.instance }})
           description: "All servers in backend {{ $labels.backend }} are down\n  VALUE = {{ $value }}"
 
+      # redis_primary: only the current Redis master is UP by design (health check role:master)
       - alert: HaproxyServerDown
-        expr: 'haproxy_server_up == 0'
+        expr: 'haproxy_server_up{backend!="redis_primary"} == 0'
         for: 1m
         labels:
           severity: warning
