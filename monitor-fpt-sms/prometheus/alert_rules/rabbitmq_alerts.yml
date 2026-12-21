@@ -1,0 +1,193 @@
+# SMS - one shared RabbitMQ cluster, three nodes.
+groups:
+  - name: RabbitmqExporter
+    rules:
+
+    - alert: RabbitmqNodeDown
+      expr: |
+        up{job=~"SMS-RabbitMQ-0[1-3]"} == 0
+      for: 1m
+      labels:
+        severity: critical
+        monitor: "RabbitMQ"
+      annotations:
+        summary: "RabbitMQ scrape failed ({{ $labels.instance }})"
+        description: >-
+          Prometheus cannot scrape RabbitMQ node {{ $labels.instance }}.
+
+    - alert: RabbitmqClusterSizeLow
+      expr: |
+        (
+          count(count by (instance) (
+            rabbitmq_build_info{job=~"SMS-RabbitMQ-0[1-3]"}
+          )) or vector(0)
+        ) < 3
+      for: 1m
+      labels:
+        severity: critical
+        monitor: "RabbitMQ"
+        job: "SMS-RabbitMQ"
+      annotations:
+        summary: "RabbitMQ cluster is missing nodes"
+        description: >-
+          Only {{ $value }}/3 nodes are reporting RabbitMQ build metrics.
+
+    - alert: RabbitmqNodeNotDistributed
+      expr: |
+        erlang_vm_dist_node_state{job=~"SMS-RabbitMQ-0[1-3]"} < 3
+      for: 1m
+      labels:
+        severity: critical
+        monitor: "RabbitMQ"
+      annotations:
+        summary: "RabbitMQ distribution link not up ({{ $labels.instance }})"
+        description: >-
+          Distribution link to {{ $labels.peer }} is not up. State = {{ $value }}
+
+    - alert: RabbitmqInstancesDifferentVersions
+      expr: |
+        count(
+          count by (rabbitmq_version) (
+            rabbitmq_build_info{job=~"SMS-RabbitMQ-0[1-3]"}
+          )
+        ) > 1
+      for: 1h
+      labels:
+        severity: warning
+        monitor: "RabbitMQ"
+        job: "SMS-RabbitMQ"
+      annotations:
+        summary: "RabbitMQ version mismatch"
+        description: >-
+          Detected {{ $value }} different RabbitMQ versions in this cluster.
+
+    - alert: RabbitmqMemoryHigh
+      expr: |
+        rabbitmq_process_resident_memory_bytes{job=~"SMS-RabbitMQ-0[1-3]"}
+        / rabbitmq_resident_memory_limit_bytes{job=~"SMS-RabbitMQ-0[1-3]"} * 100 > 90
+      for: 2m
+      labels:
+        severity: warning
+        monitor: "RabbitMQ"
+      annotations:
+        summary: "RabbitMQ memory usage high ({{ $labels.instance }})"
+        description: >-
+          Usage exceeds 90% of the memory limit. Current usage = {{ printf "%.1f" $value }}%
+
+    - alert: RabbitmqFileDescriptorsUsage
+      expr: |
+        rabbitmq_process_open_fds{job=~"SMS-RabbitMQ-0[1-3]"}
+        / rabbitmq_process_max_fds{job=~"SMS-RabbitMQ-0[1-3]"} * 100 > 90
+      for: 2m
+      labels:
+        severity: warning
+        monitor: "RabbitMQ"
+      annotations:
+        summary: "RabbitMQ file descriptor usage high ({{ $labels.instance }})"
+        description: >-
+          Usage exceeds 90% of the file descriptor limit. Current usage = {{ printf "%.1f" $value }}%
+
+    - alert: RabbitmqTooManyConnections
+      expr: |
+        rabbitmq_connections{job=~"SMS-RabbitMQ-0[1-3]"} > 4000
+      for: 2m
+      labels:
+        severity: warning
+        monitor: "RabbitMQ"
+      annotations:
+        summary: "RabbitMQ too many connections ({{ $labels.instance }})"
+        description: >-
+          Node has {{ $value }} connections. Threshold = 4000.
+
+    - alert: RabbitmqUnroutableMessages
+      expr: |
+        increase(rabbitmq_channel_messages_unroutable_returned_total{job=~"SMS-RabbitMQ-0[1-3]"}[5m]) > 0
+        or
+        increase(rabbitmq_channel_messages_unroutable_dropped_total{job=~"SMS-RabbitMQ-0[1-3]"}[5m]) > 0
+      for: 2m
+      labels:
+        severity: warning
+        monitor: "RabbitMQ"
+      annotations:
+        summary: "RabbitMQ unroutable messages ({{ $labels.instance }})"
+        description: >-
+          Messages were returned or dropped because they could not be routed to a queue.
+
+    - alert: RabbitmqQueueTooManyReady
+      expr: |
+        sum by (job, vhost, queue) (
+          rabbitmq_detailed_queue_messages_ready{job="SMS-RabbitMQ-Queues"}
+        ) > 1000
+      for: 5m
+      labels:
+        severity: warning
+        monitor: "RabbitMQ"
+      annotations:
+        summary: "RabbitMQ queue backlog ({{ $labels.vhost }}/{{ $labels.queue }})"
+        description: >-
+          {{ $value }} messages are waiting to be consumed.
+
+    - alert: RabbitmqQueueTooManyUnack
+      expr: |
+        sum by (job, vhost, queue) (
+          rabbitmq_detailed_queue_messages_unacked{job="SMS-RabbitMQ-Queues"}
+        ) > 1000
+      for: 5m
+      labels:
+        severity: warning
+        monitor: "RabbitMQ"
+      annotations:
+        summary: "RabbitMQ too many unacked messages ({{ $labels.vhost }}/{{ $labels.queue }})"
+        description: >-
+          {{ $value }} messages have not been acknowledged.
+
+    - alert: RabbitmqQueueNoConsumer
+      expr: |
+        sum by (job, vhost, queue) (
+          rabbitmq_detailed_queue_messages_ready{job="SMS-RabbitMQ-Queues"}
+        ) > 0
+        and
+        sum by (job, vhost, queue) (
+          rabbitmq_detailed_queue_consumers{job="SMS-RabbitMQ-Queues",queue!~".*\\.(dlq|retry(\\..*)?)"}
+        ) == 0
+        unless
+        sum by (job, vhost, queue) (
+          rate(rabbitmq_detailed_queue_messages_delivered_total{job="SMS-RabbitMQ-Queues"}[5m])
+        ) > 0
+        unless
+        sum by (job, vhost, queue) (
+          rate(rabbitmq_detailed_queue_messages_delivered_ack_total{job="SMS-RabbitMQ-Queues"}[5m])
+        ) > 0
+        unless
+        sum by (job, vhost, queue) (
+          rate(rabbitmq_detailed_queue_get_total{job="SMS-RabbitMQ-Queues"}[5m])
+        ) > 0
+        unless
+        sum by (job, vhost, queue) (
+          rate(rabbitmq_detailed_queue_get_ack_total{job="SMS-RabbitMQ-Queues"}[5m])
+        ) > 0
+      for: 5m
+      labels:
+        severity: critical
+        monitor: "RabbitMQ"
+      annotations:
+        summary: "RabbitMQ queue has no consumer ({{ $labels.vhost }}/{{ $labels.queue }})"
+        description: >-
+          No consumers. No recent deliveries or basic.get activity. Messages ready = {{ printf "%.0f" $value }}
+
+    - alert: RabbitmqAlarmActive
+      expr: |
+        max by (job, instance, alarm) (
+          label_replace(
+            {__name__=~"rabbitmq_alarms_(memory_used_watermark|free_disk_space_watermark|file_descriptor_limit)",job=~"SMS-RabbitMQ-0[1-3]"},
+            "alarm", "$1", "__name__", "rabbitmq_alarms_(.+)"
+          )
+        ) > 0
+      for: 1m
+      labels:
+        severity: critical
+        monitor: "RabbitMQ"
+      annotations:
+        summary: "RabbitMQ resource alarm active ({{ $labels.instance }})"
+        description: >-
+          RabbitMQ {{ $labels.alarm }} alarm is active on {{ $labels.instance }}, which may affect publishing or client connections.
