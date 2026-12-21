@@ -116,7 +116,7 @@ groups:
         and
         sum by (vhost, queue) (
           rabbitmq_detailed_queue_messages_ready
-        ) > 0
+        ) > 1000
         unless
         sum by (vhost, queue) (
           rate(rabbitmq_detailed_queue_messages_delivered_total[5m])
@@ -140,3 +140,18 @@ groups:
       annotations:
         summary: RabbitMQ queue has no consumer ({{ $labels.queue }})
         description: "Queue {{ $labels.queue }} has pending messages, no consumer and no recent deliveries"
+
+    - alert: RabbitmqAlarmActive
+      expr: |
+        max by (cluster, instance, alarm) (
+          label_replace(
+            {__name__=~"rabbitmq_alarms_(memory_used_watermark|free_disk_space_watermark|file_descriptor_limit)"},
+            "alarm", "$1", "__name__", "rabbitmq_alarms_(.+)"
+          )
+        ) > 0
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: RabbitMQ resource alarm active ({{ $labels.instance }})
+        description: RabbitMQ {{ $labels.alarm }} alarm is active on {{ $labels.instance }} ({{ $labels.cluster }}), which may affect publishing or client connections.
