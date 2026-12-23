@@ -84,13 +84,20 @@ scrape_configs:
     static_configs:
       - targets: ['10.144.18.112@172.16.10.200:9115']
         labels:
-          link: 'VNP - momt-vnp02'
+          link: 'VNPT - HNLL31294'
+          node: 'momt-vnp02'
       - targets: ['10.50.9.248@10.1.90.13:9115']
         labels:
-          link: 'Mobi - momt-mbf02'
+          link: 'Mobi - HNLL31299'
+          node: 'momt-mbf02'
       - targets: ['10.57.246.110@10.1.90.11:9115']
         labels:
-          link: 'Viettel - momt-vtl02'      
+          link: 'Viettel - C090/10/Viettel-CHT (Pháp Vân)'
+          node: 'momt-vtl02'
+      - targets: ['10.73.45.110@10.1.90.11:9115']
+        labels:
+          link: 'Viettel - C090/10/Viettel-CHT (Pháp Vân)'
+          node: 'momt-vtl02'            
     relabel_configs:
       - source_labels: [__address__]
         regex: '(.+)@(.+):[0-9]+'

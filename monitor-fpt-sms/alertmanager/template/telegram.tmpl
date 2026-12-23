@@ -1,0 +1,30 @@
+{{ define "__thanhnv_text_alert_list" }}{{ range . }}
+🪪 <b>{{ .Labels.alertname }}</b>
+{{- if .Annotations.summary }}
+📝 {{ .Annotations.summary }}{{ end }}
+{{- if .Annotations.description }}
+📖 {{ .Annotations.description }}{{ end }}
+  Start: {{ .StartsAt.Local.Format "15:04:05 02/01/2006" }}
+{{- if eq .Status "resolved" }}
+  End: {{ .EndsAt.Local.Format "15:04:05 02/01/2006" }}{{ end }}
+🏷 Labels:
+{{- with .Labels.device }}
+<i>device</i>: <code>{{ . }}</code>{{ end }}
+{{- with .Labels.nodename }}
+<i>nodename</i>: <code>{{ . }}</code>{{ end }}
+{{- with .Labels.job }}
+<i>job</i>: <code>{{ . }}</code>{{ end }}
+{{- with .Labels.severity }}
+<i>severity</i>: <code>{{ . }}</code>{{ end }}
+{{ end }}{{ end }}
+
+{{ define "telegram.thanhnv.message" }}
+{{ if gt (len .Alerts.Firing) 0 }}
+🔥 Alerts Firing 🔥
+{{ template "__thanhnv_text_alert_list" .Alerts.Firing }}
+{{ end }}
+{{ if gt (len .Alerts.Resolved) 0 }}
+✅ Alerts Resolved ✅
+{{ template "__thanhnv_text_alert_list" .Alerts.Resolved }}
+{{ end }}
+{{ end }}
