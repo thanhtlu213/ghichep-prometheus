@@ -1,0 +1,168 @@
+BLACKBOX EXPORTER 0.30.0 | GIÁM SÁT KÊNH TRUYỀN RIÊNG SMS
+CentOS 7 x86_64 | Cài offline | systemd
+
+Mỗi máy MOMT ping IP nhà mạng qua kênh riêng. Prometheus trên sms-zabbix
+(10.1.90.29) gọi Blackbox trên IP quản trị của từng máy qua TCP 9115.
+
+Kênh     Máy thực hiện ping     IP đích ICMP
+Mobi     momt-mbf02             10.50.9.248
+VNP      momt-vnp02             10.144.18.112
+Viettel  Cần xác nhận máy nguồn và IP đích trước khi thêm.
+
+Ví dụ dưới đây dùng Mobi. Thay IP_MBF02 bằng IPv4 quản trị thực tế của
+momt-mbf02 ở mọi bước. Nếu đã cài và test local thành công, bắt đầu từ mục 3.
+
+1. CÀI OFFLINE TRÊN MÁY MOMT
+----------------------------
+Chuyển file blackbox_exporter-0.30.0.linux-amd64.tar.gz bằng SCP hoặc
+WinSCP vào /home/thanhnv123/. Chạy các lệnh cài đặt sau bằng root.
+
+cd /root
+cp /home/thanhnv123/blackbox_exporter-0.30.0.linux-amd64.tar.gz .
+echo '91a606bba48670aa51ec451180758c9ceaf64beacfc4fc7b717b74a25338845c  blackbox_exporter-0.30.0.linux-amd64.tar.gz' | sha256sum -c -
+
+Chỉ tiếp tục khi SHA-256 trả về OK.
+
+tar -xzf blackbox_exporter-0.30.0.linux-amd64.tar.gz
+id blackbox >/dev/null 2>&1 || useradd --system --user-group --no-create-home --shell /sbin/nologin blackbox
+install -o root -g blackbox -m 0750 blackbox_exporter-0.30.0.linux-amd64/blackbox_exporter /usr/local/bin/blackbox_exporter
+mkdir -p /etc/blackbox_exporter
+setcap cap_net_raw+ep /usr/local/bin/blackbox_exporter
+getcap /usr/local/bin/blackbox_exporter
+/usr/local/bin/blackbox_exporter --version
+
+Kết quả getcap cần có cap_net_raw+ep. Cấp lại quyền sau khi thay binary.
+
+2. TẠO MODULE ICMP
+-------------------
+vi /etc/blackbox_exporter/blackbox.yml
+
+Nội dung file cho máy chỉ dùng ICMP
+
+modules:
+  icmp:
+    prober: icmp
+    timeout: 5s
+    icmp:
+      preferred_ip_protocol: ip4
+
+Kiểm tra cấu hình
+
+/usr/local/bin/blackbox_exporter --config.file=/etc/blackbox_exporter/blackbox.yml --config.check
+
+3. CẤU HÌNH SYSTEMD VÀ IP LẮNG NGHE
+------------------------------------
+ip -4 addr show
+ip route get 10.1.90.29
+
+Đối chiếu địa chỉ src với IP quản trị mà sms-zabbix truy cập được.
+Giới hạn truy cập TCP 9115 trên firewall/ACL cho IP nguồn của Prometheus.
+Nếu service đã chạy trên 127.0.0.1, chỉ sửa dòng --web.listen-address.
+Giữ nguyên các dòng khác rồi chạy mục 4.
+
+vi /etc/systemd/system/blackbox_exporter.service
+
+Nội dung file khi cài mới
+
+[Unit]
+Description=Prometheus Blackbox Exporter
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=blackbox
+Group=blackbox
+Type=simple
+ExecStart=/usr/local/bin/blackbox_exporter \
+  --config.file=/etc/blackbox_exporter/blackbox.yml \
+  --web.listen-address=IP_MBF02:9115
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target
+
+4. KHỞI ĐỘNG VÀ KIỂM TRA
+-------------------------
+Trên momt-mbf02
+
+systemctl daemon-reload
+systemctl enable blackbox_exporter
+systemctl restart blackbox_exporter
+systemctl status blackbox_exporter --no-pager
+ss -lntp | grep ':9115'
+
+Trên sms-zabbix, thay IP_MBF02 trước khi chạy
+
+curl -fsS --max-time 10 'http://IP_MBF02:9115/probe?module=icmp&target=10.50.9.248' | grep '^probe_success '
+
+Kết quả mong đợi là probe_success 1. Nếu chỉ bind IP quản trị, dùng IP đó
+cả khi test ngay trên máy MOMT. Địa chỉ 127.0.0.1:9115 sẽ không còn hoạt động.
+
+5. THÊM JOB VÀO PROMETHEUS TRÊN SMS-ZABBIX
+------------------------------------------
+cp -a /etc/prometheus/prometheus.yml /etc/prometheus/prometheus.yml.bak-$(date +%Y%m%d-%H%M%S)
+vi /etc/prometheus/prometheus.yml
+
+Đặt job bên dưới scrape_configs hiện có, cùng cấp với các job khác.
+Nếu đã có job icmp-link, cập nhật job đó. Thay IP_MBF02 bằng IP quản trị.
+
+  - job_name: 'icmp-link'
+    metrics_path: /probe
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    params:
+      module: [icmp]
+    static_configs:
+      - targets: ['10.50.9.248']
+        labels:
+          link: 'Mobi - momt-mbf02'
+          exporter: 'IP_MBF02:9115'
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - source_labels: [exporter]
+        target_label: __address__
+
+Khi VNP đã sẵn sàng, thêm khối sau vào static_configs, trước relabel_configs.
+Thay IP_VNP02 bằng IP quản trị của momt-vnp02.
+
+      - targets: ['10.144.18.112']
+        labels:
+          link: 'VNP - momt-vnp02'
+          exporter: 'IP_VNP02:9115'
+
+6. KIỂM TRA VÀ NẠP CẤU HÌNH
+----------------------------
+Trên sms-zabbix
+
+promtool check config /etc/prometheus/prometheus.yml && systemctl reload prometheus
+
+Sau một chu kỳ scrape, chạy lần lượt trong Prometheus
+
+up{job="icmp-link"}
+probe_success{job="icmp-link"}
+
+up = 1 và probe_success = 1    Prometheus lấy được dữ liệu và ping thành công.
+up = 1 và probe_success = 0    Kiểm tra quyền ICMP, route và đích trên máy MOMT.
+up = 0                         Kiểm tra exporter, IP, port, firewall và lỗi scrape.
+
+7. XỬ LÝ SỰ CỐ
+---------------
+Trên momt-mbf02
+
+journalctl -u blackbox_exporter -n 50 --no-pager
+getcap /usr/local/bin/blackbox_exporter
+ip route get 10.50.9.248
+ping -c 4 10.50.9.248
+curl -sS --max-time 10 'http://IP_MBF02:9115/probe?module=icmp&target=10.50.9.248&debug=true'
+
+Khi chỉ sửa blackbox.yml, kiểm tra trước rồi reload
+
+/usr/local/bin/blackbox_exporter --config.file=/etc/blackbox_exporter/blackbox.yml --config.check && systemctl reload blackbox_exporter
+
+Nguồn tải chính thức
+https://github.com/prometheus/blackbox_exporter/releases/download/v0.30.0/blackbox_exporter-0.30.0.linux-amd64.tar.gz
