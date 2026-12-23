@@ -1,0 +1,64 @@
+AMTOOL - QUAN LY SILENCE ALERTMANAGER SMS
+==========================================
+Alertmanager : http://10.1.90.46:9093
+Chay tren    : sms-zabbix (10.1.90.90), amtool 0.23.0
+Cap nhat     : 23/12/2026
+
+Luu y
+-----
+- Trang Alerts cua Prometheus van hien FIRING du alert da bi silence.
+  Silence chi co tac dung o Alertmanager (state = suppressed, khong gui Telegram).
+- Silence KHONG sua truc tiep duoc. Muon them/bot queue: expire silence cu -> add lai.
+- Moi lan tao silence moi, ghi lai ID vao sheet "Can bo sung SMS" muc #4.
+
+
+1. Xem cac silence dang co
+--------------------------
+amtool --alertmanager.url=http://10.1.90.46:9093 silence query
+
+
+2. Xem alert dang bi silence chan
+---------------------------------
+amtool --alertmanager.url=http://10.1.90.46:9093 alert query --silenced
+
+
+3. Huy silence cu
+-----------------
+amtool --alertmanager.url=http://10.1.90.46:9093 silence expire <SILENCE_ID>
+
+Silence 21/12/2026 (8 queue, het han 21/12/2027):
+amtool --alertmanager.url=http://10.1.90.46:9093 silence expire 0ffc166c-d190-4106-8a67-08845da03d86
+
+
+4. Tao silence moi (bo dlr_ht, onprem_retry_queue - 23/12/2026)
+---------------------------------------------------------------
+amtool --alertmanager.url=http://10.1.90.46:9093 silence add \
+  'alertname=~"RabbitmqQueueNoConsumer|RabbitmqQueueTooManyReady"' \
+  'queue=~"dlr_vg|call_service_vnm|login|notification_login|quota_cycle_queue|billing-status"' \
+  --duration=8760h \
+  --author="thanhnv" \
+  --comment="Queue legacy cho dev xac nhan (bo dlr_ht, onprem_retry_queue 23/12)"
+
+-> Lenh in ra ID silence moi. Ghi lai:
+   ID moi: ____________________________________
+
+
+5. Kiem tra lai
+---------------
+amtool --alertmanager.url=http://10.1.90.46:9093 silence query
+amtool --alertmanager.url=http://10.1.90.46:9093 alert query queue=~"dlr_ht|onprem_retry_queue"
+
+-> 2 queue phai hien trong danh sach alert va KHONG bi silenced.
+   Telegram bao trong ~1 phut (group_interval 1m).
+
+
+Lich su silence
+---------------
+21/12/2026  0ffc166c-d190-4106-8a67-08845da03d86
+            8 queue: dlr_vg, onprem_retry_queue, call_service_vnm, login,
+            notification_login, quota_cycle_queue, billing-status, dlr_ht
+23/12/2026  (ID moi)
+            6 queue: dlr_vg, call_service_vnm, login, notification_login,
+            quota_cycle_queue, billing-status
+            Ly do bo: dlr_ht (22 -> 1.032), onprem_retry_queue (43k -> 68k) van tang,
+            khong phai queue bo hoang -> can dev xu ly.
