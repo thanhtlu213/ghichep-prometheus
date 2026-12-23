@@ -1,0 +1,86 @@
+groups:
+
+  - name: BlackboxExporter
+
+    rules:
+
+      - alert: BlackboxProbeFailed
+        expr: 'probe_success{job=~"http-.*"} == 0'
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Blackbox probe failed (instance {{ $labels.instance }})
+          description: "Probe failed\n  VALUE = {{ $value }}"
+
+      - alert: BlackboxConfigurationReloadFailure
+        expr: 'blackbox_exporter_config_last_reload_successful != 1'
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: Blackbox configuration reload failure (instance {{ $labels.instance }})
+          description: "Blackbox configuration reload failure\n  VALUE = {{ $value }}"
+
+      - alert: BlackboxSlowProbe
+        expr: 'avg_over_time(probe_duration_seconds{job=~"http-.*"}[5m]) > 1 and probe_success{job=~"http-.*"} == 1'
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Blackbox slow probe (instance {{ $labels.instance }})
+          description: "Average probe duration exceeds 1 second\n  VALUE = {{ printf \"%.3f\" $value }}s"
+
+      - alert: BlackboxSslCertificateWillExpireSoon
+        expr: '3 <= (last_over_time(probe_ssl_earliest_cert_expiry{job=~"tls-.*"}[10m]) - time()) / 86400 < 30'
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Blackbox SSL certificate will expire soon (instance {{ $labels.instance }})
+          description: "SSL certificate expires in less than 30 days\n  VALUE = {{ printf \"%.1f\" $value }} days"
+
+      - alert: BlackboxSslCertificateWillExpireSoon
+        expr: '0 < (last_over_time(probe_ssl_earliest_cert_expiry{job=~"tls-.*"}[10m]) - time()) / 86400 < 3'
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: Blackbox SSL certificate will expire soon (instance {{ $labels.instance }})
+          description: "SSL certificate expires in less than 3 days\n  VALUE = {{ printf \"%.1f\" $value }} days"
+
+      - alert: BlackboxSslCertificateExpired
+        expr: '(last_over_time(probe_ssl_earliest_cert_expiry{job=~"tls-.*"}[10m]) - time()) / 86400 <= 0'
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: Blackbox SSL certificate expired (instance {{ $labels.instance }})
+          description: "SSL certificate has expired\n  VALUE = {{ printf \"%.3f\" $value }} days"
+
+      - alert: SmppPortDown
+        expr: 'probe_success{job="tcp-smpp"} == 0'
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: SMPP port down (instance {{ $labels.instance }})
+          description: "Cannot connect to SMPP port\n  VALUE = {{ $value }}"
+
+      - alert: LinkDown
+        expr: 'probe_success{job="icmp-link"} == 0'
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: Link down ({{ $labels.link }})
+          description: "Ping {{ $labels.instance }} failed\n  VALUE = {{ $value }}"
+
+      - alert: LinkHighLatency
+        expr: 'avg_over_time(probe_duration_seconds{job="icmp-link"}[5m]) > 0.1 and probe_success{job="icmp-link"} == 1'
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Link high latency ({{ $labels.link }})
+          description: "Average probe duration to {{ $labels.instance }}\n  VALUE = {{ printf \"%.3f\" $value }}s"

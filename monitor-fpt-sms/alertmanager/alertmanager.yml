@@ -9,7 +9,19 @@ route:
   group_interval: 2m
   repeat_interval: 30m          # warning
   receiver: 'telegram'
+
   routes:
+    # Kênh truyền MOMT
+    - matchers: ['job="icmp-link"']
+      receiver: 'telegram-link'
+      group_by: ['alertname', 'instance']
+      routes:
+        - matchers: ['severity="critical"']
+          receiver: 'telegram-link'
+          group_wait: 0s
+          repeat_interval: 15m
+
+    # Các cảnh báo hệ thống
     - matchers: ['severity="critical"']
       receiver: 'telegram'
       repeat_interval: 15m
@@ -19,16 +31,20 @@ receivers:
     telegram_configs:
       - api_url: https://api.telegram.org
         bot_token: 'xxxxxxxxxx:yyyyyyyyyy'
-        chat_id: -xxxxxxxxxx
-        # message: '{{ template "telegram.default.message" . }}'
+        chat_id: -582873
+        message: '{{ template "telegram.thanhnv.message" . }}'
+
+  - name: 'telegram-link'
+    telegram_configs:
+      - api_url: https://api.telegram.org
+        bot_token: 'xxxxxxxxxx:yyyyyyyyyy'
+        chat_id: -582873
         message: '{{ template "telegram.thanhnv.message" . }}'
 
 inhibit_rules:
-  - source_match:
-      severity: 'critical'
-    target_match:
-      severity: 'warning'
-    equal: ['alertname', 'dev', 'instance']
+  - source_matchers: ['severity="critical"']
+    target_matchers: ['severity="warning"']
+    equal: ['alertname', 'instance']
 
 templates:
   - '/etc/alertmanager/templates/*.tmpl'

@@ -10,7 +10,7 @@ alerting:
         - targets: ['10.1.90.46:9093']
 
 rule_files:
-  - '/etc/prometheus/alert_rules/*.yml'
+  - '/etc/prometheus/alert_rules/*.rules'
 
 scrape_configs:
   - job_name: 'prometheus'
@@ -19,11 +19,15 @@ scrape_configs:
     static_configs:
       - targets: ['localhost:9090']
 
+  - job_name: 'blackbox'
+    static_configs:
+      - targets: ['localhost:9115']        
+        
   - job_name: 'node'
     static_configs:
       - targets: ['localhost:9100']
 
-  # Node metrics
+  # RabbitMQ node metrics (/metrics)
   - job_name: 'SMS-RabbitMQ-01'
     static_configs:
       - targets: ['10.151.130.27:15692']
@@ -36,8 +40,6 @@ scrape_configs:
   - job_name: 'SMS-RabbitMQ-02'
     static_configs:
       - targets: ['10.151.130.28:15692']
-        labels:
-          cluster: sms-cloud
     relabel_configs:
       - source_labels: [__address__]
         regex: '(.+):[0-9]+'
@@ -51,19 +53,16 @@ scrape_configs:
       - source_labels: [__address__]
         regex: '(.+):[0-9]+'
         replacement: '${1}'
-        target_label: instance                
+        target_label: instance
 
-  # Queue and exchange metrics for root_vhost
+  # RabbitMQ queue metrics (/metrics/detailed, root_vhost) - RabbitMQ 3.10.7
   - job_name: 'SMS-RabbitMQ-Queues'
-    scrape_interval: 15s
     metrics_path: /metrics/detailed
     params:
       vhost: ['root_vhost']
       family:
         - queue_coarse_metrics
         - queue_consumer_count
-        - queue_delivery_metrics
-        - exchange_metrics
     static_configs:
       - targets:
           - '10.151.130.27:15692'
@@ -73,4 +72,37 @@ scrape_configs:
       - source_labels: [__address__]
         regex: '(.+):[0-9]+'
         replacement: '${1}'
+        target_label: instance
+
+#####----------Blackbox----------#####
+  - job_name: 'icmp-link'
+    scrape_interval: 5s
+    scrape_timeout: 5s    
+    metrics_path: /probe
+    params:
+      module: [icmp]
+    static_configs:
+      - targets: ['10.144.18.112@172.16.10.200:9115']
+        labels:
+          link: 'VNP - momt-vnp02'
+      - targets: ['10.50.9.248@10.1.90.13:9115']
+        labels:
+          link: 'Mobi - momt-mbf02'
+      - targets: ['10.57.246.110@10.1.90.11:9115']
+        labels:
+          link: 'Viettel - momt-vtl02'      
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: '(.+)@(.+):[0-9]+'
+        target_label: gateway
+        replacement: '${2}'
+      - source_labels: [__address__]
+        regex: '(.+)@(.+)'
+        target_label: __param_target
+        replacement: '${1}'
+      - source_labels: [__address__]
+        regex: '(.+)@(.+)'
+        target_label: __address__
+        replacement: '${2}'
+      - source_labels: [__param_target]
         target_label: instance
