@@ -62,3 +62,5 @@ Lich su silence
             quota_cycle_queue, billing-status
             Ly do bo: dlr_ht (22 -> 1.032), onprem_retry_queue (43k -> 68k) van tang,
             khong phai queue bo hoang -> can dev xu ly.
+31/12/2026  2fdfa96d-d018-4acd-be19-7b80912cbb4b
+	    queue="mt_recalculate"
